@@ -1,0 +1,288 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+
+local savedPosition = nil
+local cubePart = nil
+local playerAttachment = nil
+local cubeAttachment = nil
+local espBeam = nil
+local ghostModel = nil -- Variable to store the fake body
+
+----------------------------------------------------------------
+-- UI CREATION
+----------------------------------------------------------------
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Parent = player:WaitForChild("PlayerGui")
+screenGui.Name = "InfernoHubTP"
+screenGui.ResetOnSpawn = false
+
+-- Main Frame
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 195) 
+frame.Position = UDim2.new(0.5, -110, 0.5, -97)
+frame.BackgroundColor3 = Color3.new(0.1, 0.1, 0.1)
+frame.BorderSizePixel = 0
+frame.Active = true 
+frame.Parent = screenGui
+
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 10)
+uiCorner.Parent = frame
+
+local uiGradient = Instance.new("UIGradient")
+uiGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.new(0.2, 0.2, 0.8)),
+    ColorSequenceKeypoint.new(1, Color3.new(0.8, 0.2, 0.2))
+}
+uiGradient.Rotation = 45
+uiGradient.Parent = frame
+
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Color = Color3.new(1, 1, 1)
+uiStroke.Transparency = 0.5
+uiStroke.Thickness = 2
+uiStroke.Parent = frame
+
+-- Inferno Hub Title
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -40, 0, 30)
+titleLabel.Position = UDim2.new(0, 10, 0, 5)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Inferno Hub 🔥"
+titleLabel.TextColor3 = Color3.new(1, 1, 1)
+titleLabel.TextSize = 16
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = frame
+
+-- Close Button (X)
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 25, 0, 25)
+closeButton.Position = UDim2.new(1, -30, 0, 5)
+closeButton.BackgroundColor3 = Color3.new(0.8, 0.2, 0.2)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = frame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 5)
+closeCorner.Parent = closeButton
+
+-- Set TP Button
+local setButton = Instance.new("TextButton")
+setButton.Size = UDim2.new(0.9, 0, 0, 35)
+setButton.Position = UDim2.new(0.05, 0, 0, 45)
+setButton.BackgroundColor3 = Color3.new(1, 1, 1)
+setButton.BackgroundTransparency = 0.9
+setButton.Text = "Set TP Position"
+setButton.TextColor3 = Color3.new(1, 1, 1)
+setButton.TextSize = 14
+setButton.Font = Enum.Font.GothamBold
+setButton.Parent = frame
+
+local btnCorner1 = Instance.new("UICorner")
+btnCorner1.Parent = setButton
+
+-- Start Now Button
+local startButton = Instance.new("TextButton")
+startButton.Size = UDim2.new(0.9, 0, 0, 35)
+startButton.Position = UDim2.new(0.05, 0, 0, 90)
+startButton.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+startButton.BackgroundTransparency = 0.7
+startButton.Text = "Start Now (Reset)"
+startButton.TextColor3 = Color3.new(1, 1, 1)
+startButton.TextSize = 14
+startButton.Font = Enum.Font.GothamBold
+startButton.Parent = frame
+
+local btnCornerStart = Instance.new("UICorner")
+btnCornerStart.Parent = startButton
+
+-- Disable Button
+local disableButton = Instance.new("TextButton")
+disableButton.Size = UDim2.new(0.9, 0, 0, 35)
+disableButton.Position = UDim2.new(0.05, 0, 0, 135)
+disableButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+disableButton.BackgroundTransparency = 0.7
+disableButton.Text = "Disable Desync"
+disableButton.TextColor3 = Color3.new(1, 1, 1)
+disableButton.TextSize = 14
+disableButton.Font = Enum.Font.GothamBold
+disableButton.Parent = frame
+
+local btnCorner2 = Instance.new("UICorner")
+btnCorner2.Parent = disableButton
+
+----------------------------------------------------------------
+-- DRAGGABLE LOGIC
+----------------------------------------------------------------
+
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+    local delta = input.Position - dragStart
+    frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+frame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        update(input)
+    end
+end)
+
+----------------------------------------------------------------
+-- CLEANUP FUNCTION
+----------------------------------------------------------------
+
+local function cleanupESP()
+    savedPosition = nil
+    if cubePart then cubePart:Destroy() cubePart = nil end
+    if playerAttachment then playerAttachment:Destroy() playerAttachment = nil end
+    if cubeAttachment then cubeAttachment:Destroy() cubeAttachment = nil end
+    if espBeam then espBeam:Destroy() espBeam = nil end
+    if ghostModel then ghostModel:Destroy() ghostModel = nil end
+end
+
+----------------------------------------------------------------
+-- CORE FUNCTIONALITY
+----------------------------------------------------------------
+
+local function updateESP()
+    if savedPosition and cubePart then
+        if not playerAttachment then
+            playerAttachment = Instance.new("Attachment")
+            playerAttachment.Parent = humanoidRootPart
+        end
+        if not cubeAttachment then
+            cubeAttachment = Instance.new("Attachment")
+            cubeAttachment.Parent = cubePart
+        end
+        if not espBeam then
+            espBeam = Instance.new("Beam")
+            espBeam.Attachment0 = playerAttachment
+            espBeam.Attachment1 = cubeAttachment
+            espBeam.FaceCamera = true
+            espBeam.Width0 = 0.6
+            espBeam.Width1 = 0.6
+            espBeam.Transparency = NumberSequence.new(0.1)
+            espBeam.Parent = Workspace.CurrentCamera
+        end
+        
+        local direction = savedPosition - humanoidRootPart.Position
+        local ray = Ray.new(humanoidRootPart.Position, direction)
+        local hit, _ = Workspace:FindPartOnRayWithIgnoreList(ray, {character, cubePart})
+        
+        if hit then
+            espBeam.Color = ColorSequence.new(Color3.new(1, 0, 0))
+        else
+            espBeam.Color = ColorSequence.new(Color3.new(0, 1, 0))
+        end
+    end
+end
+
+setButton.MouseButton1Click:Connect(function()
+    if character and humanoidRootPart then
+        savedPosition = humanoidRootPart.Position
+
+        if cubePart then cubePart:Destroy() end
+        cubePart = Instance.new("Part")
+        cubePart.Name = "TPMarkerCube"
+        cubePart.Size = Vector3.new(3, 3, 3)            
+        cubePart.Position = savedPosition
+        cubePart.Anchored = true
+        cubePart.CanCollide = false
+        cubePart.Material = Enum.Material.Neon           
+        cubePart.Color = Color3.fromRGB(100, 200, 255)
+        cubePart.Transparency = 0.4                      
+
+        local light = Instance.new("PointLight")
+        light.Brightness = 2
+        light.Range = 10
+        light.Color = cubePart.Color
+        light.Parent = cubePart
+        
+        cubePart.Parent = Workspace
+
+        if playerAttachment then playerAttachment:Destroy() playerAttachment = nil end
+        if cubeAttachment then cubeAttachment:Destroy() cubeAttachment = nil end
+        if espBeam then espBeam:Destroy() espBeam = nil end
+        
+        updateESP()
+    end
+end)
+
+-- GHOSTING LOGIC START
+startButton.MouseButton1Click:Connect(function()
+    if not savedPosition then return end
+    
+    if character then
+        -- 1. Setup the Clone
+        character.Archivable = true
+        if ghostModel then ghostModel:Destroy() end
+        
+        ghostModel = character:Clone()
+        ghostModel.Name = player.Name .. "_Ghost"
+        ghostModel.Parent = Workspace
+        
+        -- 2. Make the ghost static and non-interactable
+        for _, obj in pairs(ghostModel:GetDescendants()) do
+            if obj:IsA("BasePart") then
+                obj.Anchored = true
+                obj.CanCollide = false
+            elseif obj:IsA("LocalScript") or obj:IsA("Script") then
+                obj:Destroy()
+            end
+        end
+        
+        -- 3. Move ghost to saved position
+        ghostModel:SetPrimaryPartCFrame(CFrame.new(savedPosition))
+        
+        -- 4. Reset to finish the Desync
+        character:BreakJoints()
+    end
+end)
+-- GHOSTING LOGIC END
+
+disableButton.MouseButton1Click:Connect(cleanupESP)
+
+closeButton.MouseButton1Click:Connect(function()
+    cleanupESP()
+    screenGui:Destroy()
+end)
+
+RunService.RenderStepped:Connect(updateESP)
+
+player.CharacterAdded:Connect(function(newChar)
+    character = newChar
+    humanoidRootPart = newChar:WaitForChild("HumanoidRootPart")
+    if playerAttachment then playerAttachment:Destroy() playerAttachment = nil end
+    updateESP()
+end)
